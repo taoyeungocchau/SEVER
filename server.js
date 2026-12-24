@@ -8,27 +8,30 @@ wss.on("connection", (ws) => {
   ws.role = null;
 
   ws.on("message", (data, isBinary) => {
-    if (!isBinary) {
-      const msg = JSON.parse(data.toString());
-      if (msg.type === "HOST") {
-        let code;
-        do { code = String(Math.floor(1000 + Math.random() * 9000)); } while (rooms.has(code));
-        rooms.set(code, { host: ws, client: null });
-        ws.roomCode = code;
-        ws.role = "host";
-        ws.send(JSON.stringify({ type: "HOSTED", code }));
-      } 
-      else if (msg.type === "JOIN") {
-        const room = rooms.get(msg.code);
-        if (!room || room.client) {
-          ws.send(JSON.stringify({ type: "NAH" }));
-        } else {
-          room.client = ws;
-          ws.roomCode = msg.code;
-          ws.role = "client";
-          ws.send(JSON.stringify({ type: "JOINED" }));
+    const str = data.toString().replace(/\0/g, "").trim();
+    if (!isBinary || str.startsWith("{")) {
+      try {
+        const msg = JSON.parse(str);
+        if (msg.type === "HOST") {
+          let code;
+          do { code = String(Math.floor(1000 + Math.random() * 9000)); } while (rooms.has(code));
+          rooms.set(code, { host: ws, client: null });
+          ws.roomCode = code;
+          ws.role = "host";
+          ws.send(JSON.stringify({ type: "HOSTED", code }));
+        } 
+        else if (msg.type === "JOIN") {
+          const room = rooms.get(String(msg.code));
+          if (!room || room.client) {
+            ws.send(JSON.stringify({ type: "NAH" }));
+          } else {
+            room.client = ws;
+            ws.roomCode = String(msg.code);
+            ws.role = "client";
+            ws.send(JSON.stringify({ type: "JOINED" }));
+          }
         }
-      }
+      } catch (e) {}
       return;
     }
 
